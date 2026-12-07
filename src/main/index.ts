@@ -1,4 +1,6 @@
 /* eslint-disable max-lines, max-lines-per-function */
+// Web bridge MUST load first so ipcMain.handle is patched before any handler registers.
+import './webBridge';
 import { existsSync, readlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron';
