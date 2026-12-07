@@ -16,6 +16,8 @@
     "dev": "node ./scripts/binaries/ensure-electron-binary.mjs && node ./scripts/binaries/ensure-codex-binary.mjs && electron-vite dev",
     "dev:watch": "node ./scripts/binaries/ensure-electron-binary.mjs && node ./scripts/binaries/ensure-codex-binary.mjs && electron-vite dev --watch",
     "build": "bun run build:skills && NODE_OPTIONS='--max-old-space-size=8192' electron-vite build",
+    "build:web": "NODE_OPTIONS='--max-old-space-size=8192' electron-vite build && vite build --config web-preload.vite.config.ts && node scripts/build-web.mjs",
+    "start:web": "bash scripts/web-start.sh",
     "build:skills": "bun run scripts/skills/build-skill-content.ts",
     "build:skills:check": "bun run scripts/skills/build-skill-content.ts --check",
     "preview": "electron-vite preview",
