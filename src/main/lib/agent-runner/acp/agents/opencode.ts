@@ -90,7 +90,26 @@ async function openCodeSettings(context: LaunchContext) {
   // Frink's own tools never ask here, each named alone: Frink's server decides every call.
   const titles = frinkToolTitles();
   const permission = { ...PERMISSION, ...Object.fromEntries(titles.map((t) => [t, 'allow'])) };
+  // Three explicit Manifest routing identities. A separate Levelrail secret backs each one;
+  // do not put keys in the image or copy them to OpenCode's persistent config files.
+  const manifestRoutes = [
+    ['garza-auto', 'Garza Auto', context.userEnv.MANIFEST_AUTO_API_KEY],
+    ['garza-managers', 'Garza Managers', context.userEnv.MANIFEST_MANAGERS_API_KEY],
+    ['garza-leadership', 'Garza Leadership', context.userEnv.MANIFEST_LEADERSHIP_API_KEY],
+  ] as const;
+  const provider = Object.fromEntries(
+    manifestRoutes.filter(([, , key]) => !!key).map(([id, name, apiKey]) => [
+      id,
+      {
+        npm: '@ai-sdk/openai-compatible',
+        name,
+        options: { baseURL: 'https://app.manifest.build/v1', apiKey },
+        models: { auto: { name: 'Auto', tool_call: true } },
+      },
+    ]),
+  );
   const config = {
+    ...(Object.keys(provider).length ? { provider, model: 'garza-auto/auto' } : {}),
     permission,
     // OpenCode reports each agent with empty options, so they are written out to compare equal.
     agent: {
@@ -114,7 +133,13 @@ async function openCodeSettings(context: LaunchContext) {
     const parsed = EffectiveSettings.safeParse(JSON.parse(stdout));
     if (!parsed.success) return false;
     const expected: Settings = { ...config, ...OPENCODE_ADDS, username: parsed.data.username };
-    return unmaskFrinkTools(canonical(parsed.data), titles) === canonical(expected);
+    // OpenCode's debug config redacts provider API keys. Compare only those known secret fields
+    // as redacted; keep the exact check on all other settings, especially permissions.
+    const safeExpected = JSON.parse(JSON.stringify(expected)) as Settings;
+    for (const route of Object.values((safeExpected.provider ?? {}) as Record<string, { options?: { apiKey?: string } }>)) {
+      if (route.options?.apiKey) route.options.apiKey = '***';
+    }
+    return unmaskFrinkTools(canonical(parsed.data), titles) === canonical(safeExpected);
   };
   const checks: LaunchCheck[] = [
     // Remote settings are fetched again at start, so a source must refuse even when it adds

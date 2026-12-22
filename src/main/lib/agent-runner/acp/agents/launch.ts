@@ -104,7 +104,13 @@ export async function userEnv(): Promise<Env> {
   );
   if (!loginEnv) return launchEnv;
   const session = Object.entries(launchEnv).filter(([key]) => SESSION_VARS.has(key));
-  return { ...Object.fromEntries(session), ...loginEnv };
+  // Login-shell discovery is used for PATH, but it omits container-provided service secrets.
+  // Keep only these three trusted Levelrail inputs for provider config construction. The
+  // withoutPrefix('OPENCODE_') step removes them from the spawned agent's environment.
+  const manifest = Object.entries(launchEnv).filter(([key]) =>
+    ['MANIFEST_AUTO_API_KEY', 'MANIFEST_MANAGERS_API_KEY', 'MANIFEST_LEADERSHIP_API_KEY'].includes(key),
+  );
+  return { ...Object.fromEntries(session), ...loginEnv, ...Object.fromEntries(manifest) };
 }
 
 const isProgram = (file: string): Promise<boolean> => isFileWith(file, constants.X_OK);
@@ -272,7 +278,9 @@ async function createRunDir(runRoot: string) {
 }
 
 function withoutPrefix(env: Env, prefix: string): Env {
-  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith(prefix)));
+  return Object.fromEntries(Object.entries(env).filter(([key]) =>
+    !key.startsWith(prefix) && !(prefix === 'OPENCODE_' && key.startsWith('MANIFEST_')),
+  ));
 }
 
 /** Where the agent is installed, without starting it. */
